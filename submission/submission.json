@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "LowShiftPacked_G1k: 22-Word (1,408-Bit) Q4/Q23 Direct-Label 6-Gram Lazy-GS L^2 for Cutoff 4: certificate (4, 9800, 1408, 1024/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "The deterministic 64-bit/32-bit integer algorithm LowShiftPacked_G1k in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries |B_ij| < 2^(ceil(p/4)+16) = 131072), a nonzero lattice vector v in B*Z^k with ||v||_2 <= 1024 * |det(B)|^(1/k), deterministically (success probability 1 >= 99%), within worst-case W = 9800 elementary word-sized steps and S = 1408 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 9800, 1408, 1024/1) and covers cutoff 2."
   ],
   "experiments": [
     {
@@ -25,9 +25,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 9800,
+        "space_bits": 1408,
+        "gamma_numerator": 1024,
         "gamma_denominator": 1
       }
     }
