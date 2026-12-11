@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "FirstColumnBalanced32: descending-dispatch 32-bit first-column algorithm, certificate (4, 12, 192, 262142/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "The deterministic algorithm FirstColumnBalanced32 in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer matrix B in Z^{k x k} with det(B) != 0 and |B_ij| < 2^(ceil(p/4)+16) = 131072), the first column v = B * e_1: a nonzero lattice vector in L = B * Z^k with Euclidean length ||v||_2 <= sqrt(k) * 131071 <= 262142 <= 262142 * |det(B)|^(1/k), deterministically (success probability 1 >= 99/100), within a worst-case W = 12 elementary steps (via descending k=4,3,2,1 dispatch balancing test cost against copy cost) and S = 192 bits of peak working space (six signed 32-bit words: output v[0..k-1], transfer register tmp, and local dimension register k_reg). This certifies (n, W, S, gamma) = (4, 12, 192, 262142/1) and covers cutoff 2."
   ],
   "experiments": [
     {
@@ -25,9 +25,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 12,
+        "space_bits": 192,
+        "gamma_numerator": 262142,
         "gamma_denominator": 1
       }
     }
