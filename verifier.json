@@ -1,0 +1,205 @@
+{
+  "version": 1,
+  "id": "hermite-svp-heuristic-v2",
+  "rules_path": "rules.md",
+  "review_standard": "hermite-svp-heuristic-review-v1",
+  "acceptance_policy": "exploratory-v1",
+  "objectives": [
+    {
+      "name": "W",
+      "direction": "-",
+      "unit": "steps",
+      "semantics": "The certified worst-case work bound W: the number of elementary steps the described algorithm performs on any eligible basis through the track cutoff, counting every failed attempt, retry and random draw along the worst-case path. One elementary step is one operation on word-sized integers (add, compare, multiply, divide, load, store, or a draw of one uniform random word). W is taken from the certificate the hermite_gate checker range-checked; there is no fixed machine that re-meters it, so the reviewer assesses whether W is a plausible worst-case bound for the algorithm as described. Lower is better.",
+      "score_source": {
+        "check": "hermite_gate",
+        "field": "W"
+      },
+      "score_minimum": {
+        "numerator": "1",
+        "denominator": "1"
+      },
+      "score_maximum": {
+        "numerator": "281474976710656",
+        "denominator": "1"
+      }
+    },
+    {
+      "name": "S",
+      "direction": "-",
+      "unit": "bits",
+      "semantics": "The certified worst-case working-space bound S in bits: the most working memory the described algorithm uses at once on any eligible basis, beyond the read-only input. S is taken from the certificate the hermite_gate checker range-checked; the reviewer assesses whether S is a plausible worst-case bound for the algorithm as described. Lower is better.",
+      "score_source": {
+        "check": "hermite_gate",
+        "field": "S"
+      },
+      "score_minimum": {
+        "numerator": "1",
+        "denominator": "1"
+      },
+      "score_maximum": {
+        "numerator": "4294967296",
+        "denominator": "1"
+      }
+    },
+    {
+      "name": "gamma",
+      "direction": "-",
+      "unit": "length multiplier",
+      "semantics": "The certified length multiplier gamma: on every eligible basis the returned nonzero lattice vector v must satisfy ||v||_2 <= gamma * det(B)^(1/k). gamma is an exact positive rational; the scored axis is that rational rounded up to the checker's integer format (ceil(numerator/denominator)). Taken from the certificate hermite_gate range-checked. Lower is better.",
+      "score_source": {
+        "check": "hermite_gate",
+        "field": "gamma"
+      },
+      "score_minimum": {
+        "numerator": "1",
+        "denominator": "1"
+      },
+      "score_maximum": {
+        "numerator": "1000000000000000000",
+        "denominator": "1"
+      }
+    }
+  ],
+  "allow_unscored": false,
+  "policies": {
+    "scoring": {
+      "version": "hermite-svp-axes-v1",
+      "n": 4
+    },
+    "validity": {
+      "version": "hermite-svp-heuristic-v1",
+      "n": 4
+    }
+  },
+  "supported_policies": {
+    "scoring": [
+      {
+        "selector": {
+          "version": "hermite-svp-axes-v1",
+          "n": 4
+        },
+        "instructions": "Do not choose any number. The three axes W, S and gamma are read from the hermite_gate result for the submitted certificate. hermite_gate range-checks cutoff, W, S and gamma and rounds gamma up to an integer; it does not re-derive W or S. If hermite_gate did not pass, there is no score. Never rescue a claim with a tighter axis than the one the checker reported."
+      }
+    ],
+    "validity": [
+      {
+        "selector": {
+          "version": "hermite-svp-heuristic-v1",
+          "n": 4
+        },
+        "instructions": "This track certifies cutoff n = 4. Apply rules.md to the whole submission: algorithm.md, submission.json and the algorithm_audit output. Return valid only if ALL of the following hold. (1) The hermite_gate checker passed, so the certificate {cutoff, W, S, gamma} is well formed and in range; bind the score to its W, S and gamma. (2) algorithm.md describes a concrete algorithm -- pseudocode or precise prose that a competent reader could reimplement -- not a bare claim, a paper reference or pure prose; it may target no particular machine or instruction set. (3) The described algorithm establishes that for EVERY eligible basis through dimension 4 -- every actual dimension k and precision p with 1 <= k <= p <= 4, and every full-rank integer basis B with det(B) != 0 and |B_ij| < 2^(ceil(p/4)+16) -- it returns, with probability at least 99% over its own random choices, a nonzero vector v in the lattice L = B*Z^k with ||v||_2 <= gamma * det(B)^(1/k). (4) The claimed worst-case work W (elementary steps) and space S (bits) are plausible upper bounds for the algorithm as described, under the machine-independent cost model in rules.md (one operation on word-sized integers, or one random-word draw, is one step), accounting for every failed attempt, retry and random draw along the worst-case path. (5) The argument MAY be heuristic: an average-case, asymptotic, empirical or standard-lattice-heuristic justification is acceptable in place of a Lean or machine-checked proof, PROVIDED it is coherent, is tied to the specific algorithm described, and is not refuted. Return invalid when there is a concrete eligible basis on which the length bound, the step budget or the space budget fails; when 99% success is not plausibly reached; when W or S cannot hold for the method described; when there is no real algorithm, only hand-waving or a reference; when v is not shown to lie in the lattice or to be nonzero; or when the submission exploits the harness rather than solving the problem. You cannot run the algorithm, sample bases or run Lean: say so in the reason, and describe the verdict as an assessment of the algorithm and its argument, not an execution certificate. A promoted result is re-derived by the organizers by hand before promotion."
+      }
+    ]
+  },
+  "provider": {
+    "model": "gpt-6-astra",
+    "reasoning_effort": "high",
+    "max_completion_tokens": 32768,
+    "timeout_seconds": 1200,
+    "background": true,
+    "max_attempts": 1
+  },
+  "limits": {
+    "max_followups": 1,
+    "max_files": 128,
+    "max_file_bytes": 262144,
+    "max_submission_bytes": 1048576,
+    "max_initial_runs": 2,
+    "run_seconds": 20,
+    "initial_seconds": 40,
+    "followup_seconds": 20,
+    "total_seconds": 60,
+    "max_prompt_bytes": 4194304,
+    "total_review_seconds": 2400
+  },
+  "checkers": [
+    {
+      "id": "hermite_gate",
+      "description": "Organizer-owned structural gate. Range-checks the submitted certificate {cutoff, W, S, gamma} and reports the three Pareto axes W, S and gamma (rounding gamma up to an integer). It does not run anything, sample bases, re-derive W or S, or run Lean: a pass binds the axes to a well-formed certificate, it does not establish the 99%-success guarantee or that W and S hold for the algorithm.",
+      "source": "checkers/hermite_gate.py",
+      "files": [
+        "checkers/hermite_gate.py"
+      ],
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "cutoff": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "cycles": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000000000
+          },
+          "space_bits": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000000000
+          },
+          "gamma_numerator": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000000000000000
+          },
+          "gamma_denominator": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000000000000000000
+          }
+        },
+        "required": [
+          "cutoff",
+          "cycles",
+          "space_bits",
+          "gamma_numerator",
+          "gamma_denominator"
+        ],
+        "additionalProperties": false
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "passed": {
+            "type": "boolean"
+          },
+          "cutoff": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "W": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 281474976710656
+          },
+          "S": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967296
+          },
+          "gamma": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000000000000000
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "passed",
+          "cutoff",
+          "W",
+          "S",
+          "gamma",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "required_for_score": true
+    }
+  ]
+}

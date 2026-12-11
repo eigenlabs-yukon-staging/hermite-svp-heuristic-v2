@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "claims": [
+    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+  ],
+  "experiments": [
+    {
+      "id": "algorithm_audit",
+      "source": "algorithm_audit.py",
+      "purpose": "Report structural facts about algorithm.md -- its size, section headings and whether it states a method, a correctness argument and the certificate tuple. Static evidence only; it does not run any algorithm or Lean.",
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "initial_inputs": [
+        {}
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "check": "hermite_gate",
+      "inputs": {
+        "cutoff": 4,
+        "cycles": 28,
+        "space_bits": 3776,
+        "gamma_numerator": 262144,
+        "gamma_denominator": 1
+      }
+    }
+  ]
+}

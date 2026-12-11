@@ -1,0 +1,51 @@
+{
+  "initial_results": [
+    {
+      "algorithm_md_sha256": "250357e88685d1714e8dfe05e08331b8b35add5cbb14f18dbbb14dbed022396f",
+      "chars": 3694,
+      "code_or_pseudocode_blocks": 1,
+      "headings": [
+        "Starting submission: deterministic first-column algorithm, cutoff 4",
+        "The algorithm",
+        "Correctness on every eligible basis through cutoff 4",
+        "Work: W = 28 steps",
+        "Space: S = 3776 bits",
+        "Why this is the floor, and where solvers go next"
+      ],
+      "mentions_correctness": true,
+      "mentions_length_bound": true,
+      "mentions_method": true,
+      "mentions_space": true,
+      "mentions_work": true,
+      "ran_algorithm": false,
+      "ran_lean": false,
+      "words": 661
+    },
+    {
+      "passed": true,
+      "cutoff": 4,
+      "W": 28,
+      "S": 3776,
+      "gamma": 262144,
+      "message": "certificate is well-formed: cutoff, W, S and gamma are in range; the reviewer assesses whether the algorithm meets them"
+    }
+  ],
+  "initial_decision": {
+    "kind": "judgment",
+    "requests": [],
+    "judgment": {
+      "valid": true,
+      "scores": null,
+      "reason": "The hermite_gate checker passed: the certificate (4, 28, 3776, 2^18) is well formed -- cutoff, W, S and gamma are in range -- so the score axes are W = 28, S = 3776 and gamma = 262144. algorithm.md describes a concrete deterministic method: return the first column v = B*e1. The argument is rigorous for the starter: on every eligible basis through cutoff 4, v is a nonzero lattice vector (full-rank B has a nonzero first column) of length below sqrt(k)*2^17 <= 2^18 <= gamma*det^(1/k), produced deterministically (success probability 1). The claimed worst-case bounds are plausible for this method: copying at most four word-sized entries plus bookkeeping is on the order of 28 elementary steps, and 3776 bits comfortably holds the output vector and a few scalars. No execution or Lean was run; this is an assessment of the algorithm and its argument.",
+      "evidence_refs": [
+        "source:algorithm.md",
+        "source:submission.json",
+        "run:initial:0",
+        "run:initial:1"
+      ],
+      "review_standard": "hermite-svp-heuristic-review-v1"
+    }
+  },
+  "followup_results": [],
+  "final_decision": null
+}

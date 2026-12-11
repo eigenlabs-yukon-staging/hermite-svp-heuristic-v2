@@ -1,0 +1,74 @@
+[
+  {
+    "id": "baseline-cutoff-4-well-formed",
+    "check": "hermite_gate",
+    "inputs": {
+      "cutoff": 4,
+      "cycles": 28,
+      "space_bits": 3776,
+      "gamma_numerator": 262144,
+      "gamma_denominator": 1
+    },
+    "expected": { "passed": true, "cutoff": 4, "W": 28, "S": 3776, "gamma": 262144 }
+  },
+  {
+    "id": "gamma-rational-rounds-up",
+    "check": "hermite_gate",
+    "inputs": {
+      "cutoff": 4,
+      "cycles": 28,
+      "space_bits": 3776,
+      "gamma_numerator": 524289,
+      "gamma_denominator": 2
+    },
+    "expected": { "passed": true, "gamma": 262145 }
+  },
+  {
+    "id": "cutoff-out-of-range",
+    "check": "hermite_gate",
+    "inputs": {
+      "cutoff": 1,
+      "cycles": 28,
+      "space_bits": 3776,
+      "gamma_numerator": 262144,
+      "gamma_denominator": 1
+    },
+    "expected": { "passed": false }
+  },
+  {
+    "id": "work-bound-out-of-range",
+    "check": "hermite_gate",
+    "inputs": {
+      "cutoff": 4,
+      "cycles": 0,
+      "space_bits": 3776,
+      "gamma_numerator": 262144,
+      "gamma_denominator": 1
+    },
+    "expected": { "passed": false }
+  },
+  {
+    "id": "space-bound-out-of-range",
+    "check": "hermite_gate",
+    "inputs": {
+      "cutoff": 4,
+      "cycles": 28,
+      "space_bits": 0,
+      "gamma_numerator": 262144,
+      "gamma_denominator": 1
+    },
+    "expected": { "passed": false }
+  },
+  {
+    "id": "gamma-out-of-range",
+    "check": "hermite_gate",
+    "inputs": {
+      "cutoff": 4,
+      "cycles": 28,
+      "space_bits": 3776,
+      "gamma_numerator": 0,
+      "gamma_denominator": 1
+    },
+    "expected": { "passed": false }
+  }
+]

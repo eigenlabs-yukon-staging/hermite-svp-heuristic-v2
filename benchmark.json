@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 2,
+  "name": "hermite-svp-heuristic-v2",
+  "tracks": [
+    {
+      "name": "cutoff-4",
+      "description": "Describe an algorithm and a tuple (n, W, S, gamma) that, on every eligible integer basis through cutoff n = 4, returns a nonzero lattice vector of Euclidean length at most gamma * det^(1/k) with success probability at least 99%, within a worst-case W steps and S bits of working space. A submission is a plain algorithmic description, not a program for any machine, and the universal guarantee may be argued with heuristics rather than a machine-checked proof. The Pareto frontier minimizes (W, S, gamma); a claim at cutoff 4 also covers cutoff 2.",
+      "category": "cryptography",
+      "mode": "pareto",
+      "promotionMode": "manual",
+      "direction": "-",
+      "objectives": [
+        {
+          "name": "W",
+          "direction": "-"
+        },
+        {
+          "name": "S",
+          "direction": "-"
+        },
+        {
+          "name": "gamma",
+          "direction": "-"
+        }
+      ],
+      "paretoPolicies": {
+        "scoring": {
+          "version": "hermite-svp-axes-v1",
+          "n": 4
+        },
+        "validity": {
+          "version": "hermite-svp-heuristic-v1",
+          "n": 4
+        }
+      },
+      "editablePaths": [
+        "submission"
+      ],
+      "submissionAdmission": {
+        "version": 1,
+        "submissionReferencesEnabled": false
+      },
+      "setupCommand": [
+        "llm-verifier",
+        "intake",
+        "--root",
+        ".",
+        "--out",
+        ".yukon/work/intake.json"
+      ],
+      "benchmarkCommand": [
+        "llm-verifier",
+        "finalize",
+        "--intake",
+        ".yukon/work/intake.json",
+        "--initial",
+        ".yukon/work/initial.json",
+        "--initial-review",
+        ".yukon/work/review.json",
+        "--score",
+        ".yukon/score.json",
+        "--dossier",
+        ".yukon/dossier.json"
+      ],
+      "scorePath": ".yukon/score.json",
+      "maxSubmissionBytes": 1048576,
+      "runner": {
+        "provider": "github-actions",
+        "workflow": "benchmark.yml",
+        "scoreArtifactName": "benchmark-score",
+        "maxConcurrentWorkflows": 2,
+        "artifactArchive": {
+          "prefixes": [
+            "llmv-",
+            "verifier-"
+          ]
+        }
+      }
+    }
+  ]
+}
