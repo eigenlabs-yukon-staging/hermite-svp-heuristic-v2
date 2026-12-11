@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "11-Word (704-Bit) Constant-Shift Early-Stopping Bit-Packed Single-Word 64-Bit L2 Reduction at gamma = 4096, certificate (4, 65000, 704, 4096/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "The deterministic algorithm EarlyStopConstShiftNanoL2_4k in algorithm.md returns, on every eligible basis through cutoff n = 4 (every actual dimension k and precision p with 1 <= k <= p <= 4 and every full-rank integer matrix B in Z^{k x k} with det(B) != 0 and |B_ij| < 2^(ceil(p/4)+16) = 2^17), a nonzero lattice vector v in L = B*Z^k with ||v||_2 <= 4096 * |det(B)|^(1/k) (gamma = 4096/1), deterministically (success probability 1 >= 99/100), within a worst-case work bound of W = 65000 elementary signed 64-bit integer steps and a worst-case working-space bound of S = 704 bits (11 signed 64-bit words) beyond the read-only input. This certifies the tuple (n, W, S, gamma) = (4, 65000, 704, 4096/1) and also covers cutoff 2."
   ],
   "experiments": [
     {
@@ -25,9 +25,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 65000,
+        "space_bits": 704,
+        "gamma_numerator": 4096,
         "gamma_denominator": 1
       }
     }
