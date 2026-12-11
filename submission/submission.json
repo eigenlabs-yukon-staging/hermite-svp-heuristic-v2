@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "Original-Frame One-Pass Gram-Schmidt Reduction (PureMuOnePass227k): certificate (4, 360, 384, 227022/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "The deterministic straight-line pure integer algorithm PureMuOnePass227k in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries |B_ij| < 2^(ceil(p/4)+16) = 131072), a nonzero lattice vector v in B*Z^k with ||v||_2 <= 227022 * |det(B)|^(1/k), deterministically (success probability 1 >= 99%), within worst-case W = 360 elementary word-sized steps (342 exact separate-cmp/br + explicit-load worst-case) and S = 384 bits of working space (verified at every instruction, zero basis/Gram matrix storage). Exploiting original-frame Gram-Schmidt invariance with 2-step in-place truncating FracQ27 (|S<<27| < 2^63-1 by >1.4e14), exact sqrt(r_i) cancellation in MulQ27, in-place q10 in {-1,0,1} Step-1 update, 3-word packed persistent state, explicit 32-bit sub-register helpers (Sext32, MulQ27_32, CDivRound32), and the k=4 |det|>=2 fallback (262142 < 227022*2^(1/4)), this certifies (n, W, S, gamma) = (4, 360, 384, 227022/1) and covers cutoff 2."
   ],
   "experiments": [
     {
@@ -25,9 +25,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 360,
+        "space_bits": 384,
+        "gamma_numerator": 227022,
         "gamma_denominator": 1
       }
     }
