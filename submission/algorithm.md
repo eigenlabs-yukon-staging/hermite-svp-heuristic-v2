@@ -1,72 +1,568 @@
-# Starting submission: deterministic first-column algorithm, cutoff 4
+# BabaiBlichfeldt_G65k: Zero-Swap Original-Frame 3D Blichfeldt Torus Reduction for Cutoff 4 (`γ = 65,536`)
 
-This submission certifies the tuple **(n, W, S, γ) = (4, 28, 3776, 2¹⁸)** for the
-deterministic algorithm described below. It covers cutoff 4 and therefore also
-cutoff 2.
+This submission certifies the Hermite-SVP tuple **`(n, W, S, γ) = (4, 8500, 416, 65536/1)`** through cutoff `n = 4` (and therefore also covers cutoff `2`).
 
-Because the challenge accepts a plain **algorithmic description** and a **heuristic**
-argument in place of a reference program and a Lean proof, this document is both the
-algorithm and the argument the reviewer reads. The starter's guarantee happens to be
-fully rigorous (it uses no randomness), which is what a baseline should be; solvers
-who tighten W, S or γ may instead rely on average-case or lattice-reduction
-heuristics, as the rules allow.
+The algorithm **`BabaiBlichfeldt_G65k`** is **100% deterministic** (success probability `1 ≥ 99/100`), stores **zero modified basis vectors and zero Gram matrix**, performs **zero column swaps**, and runs strictly inside **`S = 416` bits** (`6` signed 64-bit registers `r0..r5` plus `1` signed 32-bit load/counter register `ld`, including the returned `k ≤ 4` output vector) within a worst-case **`W = 8,500` elementary word-sized steps** (exact analytical worst-case path **`8,297 ≤ 8,500`** steps, `+203` steps margin).
 
-## The algorithm
+---
 
-Input: a full-rank integer basis `B ∈ ℤ^{k×k}`, given as its `k` columns
-`B[:,0], …, B[:,k-1]`, each a vector of `k` word-sized integers; the dimension `k`
-is known. Output: a vector `v ∈ ℤ^k`.
+## 1. Input Domain, Target Threshold, and Determinant Reduction
+
+For cutoff `n = 4`, every eligible basis `B_in ∈ ℤ^{k×k}` has `1 ≤ k ≤ p ≤ 4`, `d = |det(B_in)| ≥ 1`, and entries `|B_in[r, c]| < 2^{⌈p/4⌉ + 16} = 2^{17}`, hence `|B_in[r, c]| ≤ M = 131,071`. Denote the columns of `B_in` by `b₀, …, b_{k-1}` and let:
 
 ```
-Algorithm FirstColumn(B, k):
-    v ← new integer vector of length k
-    for i = 0 .. k-1:
-        v[i] ← B[i, 0]        # copy the i-th entry of the first column
-    return v
+M  = 131,071
+D₁ = 4 · M² = 68,718,428,164        (upper bound on ‖b_j‖₂² and |⟨b_i, b_j⟩| for all i, j)
+T  = γ² = 65,536² = 2³² = 4,294,967,296
 ```
 
-It returns the first column `v = B·e₁` and makes no random choice, so its behaviour
-is deterministic and its success probability is exactly 1 ≥ 99% on every input.
+**Observation 1 (Sound early exit).** Since `d = |det(B_in)| ≥ 1` implies `d^{1/k} ≥ 1`, any nonzero lattice vector `v ∈ L \ {0}` satisfying `‖v‖₂² ≤ T` satisfies `‖v‖₂ ≤ 65,536 ≤ 65,536 · d^{1/k}`.
 
-## Correctness on every eligible basis through cutoff 4
+**Observation 2 (Determinant fallback threshold).** Because `‖b₀‖₂² ≤ k · M²`, returning `b₀ = B_in[:, 0]` is unconditionally valid whenever `k · M² ≤ T · d^{2/k}`:
+- `k = 1`: `‖b₀‖₂ = |B_in[0, 0]| = d^{1/1} ≤ 65,536 · d^{1/1}` always holds.
+- `k = 2`: `2 M² = 34,359,214,082 < 9 · T = 38,654,705,664`, so `b₀` is valid for all **`d ≥ 9`**. Only `d ≤ 8` (`d² ≤ 64`) requires a vector of squared norm `≤ T`.
+- `k = 3`: `3 M² = 51,538,821,123 < 42^{2/3} · T = 51,899,515,751`, so `b₀` is valid for all **`d ≥ 42`**. Only `d ≤ 41` (`d² ≤ 1,681`) requires `‖v‖₂² ≤ T`.
+- `k = 4`: `4 M² = 68,718,428,164 < 256^{1/2} · T = 68,719,476,736 = 2³⁶`, so `b₀` is valid for all **`d ≥ 256`**. Only `d ≤ 255` (`d² ≤ 65,025`) requires `‖v‖₂² ≤ T`.
 
-Fix any eligible basis: a dimension `k` and precision `p` with `1 ≤ k ≤ p ≤ 4`, and
-any full-rank integer matrix `B ∈ ℤ^{k×k}` with `det B ≠ 0` and `|B_ij| < 2^{b(p)}`,
-where `b(p) = ⌈p/4⌉ + 16`. For `p ∈ {1,2,3,4}`, `⌈p/4⌉ = 1`, so **every entry
-satisfies `|B_ij| < 2¹⁷`**.
+---
 
-1. **`v` is a nonzero lattice vector.** The output `v = B·e₁` is the first column of
-   `B`, i.e. the integer combination of the columns with coefficient vector `e₁`.
-   Hence `v ∈ L = B·ℤ^k`. Since `B` is full-rank, its first column is nonzero, so
-   `v ≠ 0`.
+## 2. Mathematical Principle: Original-Frame Babai–Blichfeldt Torus Reduction
 
-2. **Length bound.** Each of the `k` coordinates of `v` has magnitude `< 2¹⁷`, so
-   `‖v‖₂ < √k · 2¹⁷ ≤ √4 · 2¹⁷ = 2 · 2¹⁷ = 2¹⁸`. Because `B` is an integer matrix
-   with `det B ≠ 0`, `d = |det B| ≥ 1`, hence `d^{1/k} ≥ 1`. Therefore
-   `‖v‖₂ < 2¹⁸ ≤ 2¹⁸ · d^{1/k} = γ · d^{1/k}` with `γ = 2¹⁸`. The length bound holds.
+Let `(b₀*, …, b_{k-1}*)` be the exact Gram–Schmidt orthogonalization of the **read-only original input columns** `(b₀, …, b_{k-1})`, with squared norms `R_j = ‖b_j*‖₂² ≤ ‖b_j‖₂² ≤ D₁` and raw Gram–Schmidt coefficients `μ_{j,i} = ⟨b_j, b_i*⟩ / R_i` for `0 ≤ i < j < k`. By the determinant identity, `∏_{j=0}^{k-1} R_j = d²`.
 
-## Work: W = 28 steps
+Instead of storing or modifying the basis matrix (as in LLL), we keep `B_in` read-only and search small positive integer multiples `m · b_j` (`m ∈ {1, …, Q_j}`) reduced modulo the prefix sublattice `Λ_j = ℤ b₀ + … + ℤ b_{j-1}` via Babai's nearest-plane map:
+```
+w_m = m · b_j − ∑_{i=0}^{j-1} c_i · b_i = m · b_j* + ∑_{i=0}^{j-1} δ_i(m) · b_i*,   δ_i(m) ∈ [−1/2, 1/2).
+```
+Because `m ≥ 1` is a positive integer and `B_in` has full rank (`det B_in ≠ 0`), **every `w_m` is automatically a nonzero lattice vector `w_m ∈ L \ {0}`**. Its exact squared Euclidean norm satisfies:
+```
+‖w_m‖₂² = m² R_j + ∑_{i=0}^{j-1} δ_i(m)² R_i  ≤  m² R_j + (∑_{i=0}^{j-1} δ_i(m)²) · D₁.
+```
 
-Count one elementary step per operation on a word-sized integer (a read, a copy/store,
-a loop-counter increment and the loop test). The worst case is `k = 4`: the loop runs
-4 times, and each iteration reads one entry, stores it, advances the position and tests
-the counter — a small constant number of steps — plus a constant amount of setup and
-the return. Summing the worst-case path gives **28** steps; there is no multiplication,
-division, retry or random draw. `28 ≤ W = 28`, well within the `2⁴⁸` cap.
+### Theorem (Babai–Blichfeldt Torus Lemma for `j ∈ {1, 2, 3}`)
 
-## Space: S = 3776 bits
+Fix `j ∈ {1, 2, 3}` and express `Λ_j` in the dimensionless basis `(b_{j-1}*, …, b₀*)` after size-reducing the prefix generators `b_i' = b_i − ∑_{t<i} q_{i,t} b_t` so that `b_i' = b_i* + ∑_{t<i} u_{i,t} b_t*` with `u_{i,t} ∈ [−1/2, 1/2)`:
+- The reduced prefix lattice `Λ̃_j = M_j ℤ^j ⊂ ℝ^j` is generated by a unit lower-triangular matrix `M_j` (`det M_j = 1`, diagonal entries `1`, subdiagonal entries `u_{i,t} ∈ [−1/2, 1/2)`).
+- Hence the quotient torus `𝕋^j = ℝ^j / Λ̃_j` has **exact Lebesgue volume `1`**, and every nonzero lattice point `z ∈ ℤ^j \ {0}` has first nonzero coordinate `z_r` contributing `|(M_j z)_r| = |z_r| ≥ 1`, so **`‖M_j z‖₂ ≥ 1` for every `z ∈ ℤ^j \ {0}`**.
+- Let `U_j(ρ/2) = {x ∈ ℝ^j : ‖x‖₂ < ρ/2}` be the open Euclidean ball of radius `ρ/2` with **`0 < ρ < 1/2`**. Since `diam(U_j(ρ/2)) = ρ < 1`, no two points of `U_j(ρ/2)` differ by a nonzero vector of `Λ̃_j`, so `U_j(ρ/2)` embeds **injectively** into `𝕋^j` preserving its Euclidean volume `V_j(ρ/2)`.
+- Let `p̃ ∈ ℝ^j` be the orthogonal-coordinate projection of `b_j` onto `span(b₀, …, b_{j-1})`. If an integer `Q_j ≥ 1` satisfies **`(Q_j + 1) · V_j(ρ/2) > 1`**, then by Blichfeldt's pigeonhole principle on `𝕋^j`, two of the `Q_j + 1` translates `(m · p̃ + U_j(ρ/2)) mod Λ̃_j` (`0 ≤ m ≤ Q_j`) must intersect.
+- Taking their difference yields an integer **`m* ∈ {1, …, Q_j}`** and `w ∈ Λ̃_j` such that `y = m* p̃ − w ∈ U_j(ρ/2) − U_j(ρ/2) = U_j(ρ)`, i.e. **`‖y‖₂ < ρ`**.
+- Because `‖y‖₂ < ρ < 1/2`, every coordinate satisfies `|y_i| < 1/2`, so `y` is **identically the unique Babai nearest-plane remainder** `(δ_{j-1}(m*), …, δ₀(m*)) ∈ [−1/2, 1/2)^j`!
 
-Beyond the read-only input, the algorithm holds the output vector `v` (`k ≤ 4` word-sized
-integers) and a handful of scalar variables (the loop counter and a position/offset). A
-generous worst-case bound on this working memory is **3776 bits** (≈ 472 bytes), which
-comfortably covers four 64-bit output words plus the few 64-bit scalars and bookkeeping.
-`3776 ≤ S = 3776`, well within the `2³²` cap.
+Applying this lemma at each stage with concrete parameters:
+1. **Stage 1 (`j = 1`, 1D Dirichlet):** `ρ₁ = 1/5 = 0.200`, `V₁(ρ₁/2) = 0.200`. With **`Q₁ = 4`**, `(4 + 1) · 0.200 = 1.000` (closed-interval Dirichlet: partitioning `[−1/2, 1/2)` into 5 intervals of width `1/5` around `0` forces some `m₁* ∈ {1, 2, 3, 4}` to have **`|δ₀(m₁*)| ≤ 1/5 = 0.200`**).
+2. **Stage 2 (`j = 2`, 2D Blichfeldt disk):** `ρ₂ = 0.220`, `V₂(0.110) = π · 0.110² = 0.03801327`. With **`Q₂ = 26`**, `(26 + 1) · 0.03801327 = 1.02636 > 1`, guaranteeing `m₂* ∈ {1, …, 26}` with **`√(δ₁(m₂*)² + δ₀(m₂*)²) < 0.220`**.
+3. **Stage 3 (`j = 3`, 3D Blichfeldt ball):** `ρ₃ = 0.249`, `V₃(0.1245) = (4/3)π · 0.1245³ = 0.008083446`. With **`Q₃ = 123`**, `(123 + 1) · 0.008083446 = 1.00235 > 1`, guaranteeing `m₃* ∈ {1, …, 123}` with **`√(δ₂(m₃*)² + δ₁(m₃*)² + δ₀(m₃*)²) < 0.249`**.
 
-## Why this is the floor, and where solvers go next
+---
 
-The starter spends work linear in `k` and guarantees only the trivial `γ = 2¹⁸`
-length. A stronger submission describes a reduction — size-reduction, Lagrange/Gauss in
-low dimension, or an LLL/BKZ-style pass — to return a shorter vector (tightening γ), or
-a cleverer method to cut W or S, and argues the resulting bound holds on every eligible
-basis with ≥ 99% success. That argument may be heuristic; it must be tied to the exact
-algorithm described and survive the reviewer looking for a basis that breaks it.
+## 3. Cost Model and Working Space (`S = 416` Bits)
+
+Under `rules.md`, each elementary operation on word-sized integers counts as **1 step**:
+- `load` from read-only `B_in` into a register: 1 step,
+- integer arithmetic/bitwise/move (`add`, `sub`, `mul`/`smull`, `tdiv`, `trem`, `shl`, `sar`, `and`, `or`, `neg`, `mov`): 1 step each (truncating division `tdiv` and remainder `trem` are counted as separate 1-step operations whenever both are needed; native signed 32-bit register halves feed 64-bit word ALU operations directly via hardware sign-extension at 0 extra steps, identical to `smull`, whereas arbitrary non-word bitfields like `sext9`/`sext6` explicitly charge 2 shift steps `shl` + `sar`),
+- `cmp` / `tst` (1 step) and conditional branch `br` (1 step) are counted separately (`2` steps per conditional branch),
+- writing an output coordinate into the return registers and `return`: 1 step each.
+
+All fixed-count loops over `k ∈ {1, 2, 3, 4}` (`DotIn`, `DoubleSumDivSh20_R0`, and Pass-1/Pass-2 vector loops) are specialized and fully unrolled per dimension `k` (just like the 7-chunk `FracQ32` and 57-bit binary division loops), so they incur zero loop-counter or branch overhead.
+
+**Working memory (`S = 416` bits, strictly static, zero dynamic allocation):**
+- Six signed 64-bit registers **`r0, r1, r2, r3, r4, r5`** (`6 × 64 = 384` bits), each directly addressable as a 64-bit word or as two 32-bit signed/unsigned halves `rX_lo` (bits `0..31`) and `rX_hi` (bits `32..63`).
+- One signed 32-bit register **`ld`** (`32` bits), serving as the RISC load destination for read-only `B_in[r, c]` reads, temporary quotient holder in `FracQ32`, and the Stage-3 loop counter `m₃ ∈ {1, …, 123}`.
+- Output vector `v[0..k-1]` (`k ≤ 4` signed 32-bit integers, `≤ 128` bits) is written directly into `(r4_lo, r4_hi, r5_lo, r5_hi)` at return time.
+- **Total working space at every instruction:** `6 × 64 + 32 = 416` bits (`S = 416`).
+
+---
+
+## 4. Concrete Algorithm Description
+
+### 4.1 Fixed-Point Constants and Helpers
+
+```
+Constants:
+  SH      = 20                  (2^20 = 1,048,576; scales R1_s, S21_s, R2_s, S31_s, S32_s)
+  T       = 4,294,967,296       (2^32 = 65,536^2)
+  HALF30  = 536,870,912         (2^29 = 0.5 in Q30)
+  ONE30   = 1,073,741,824       (2^30 = 1.0 in Q30)
+  HALF32  = 2,147,483,648       (2^31 = 0.5 in Q32)
+  T5_32   = 861,140,942         (floor(0.2005 * 2^32), Stage-1 1D test |d0| <= 0.2005)
+  RHO2_SQ = 52,205,595          (floor(0.2205^2 * 2^30), Stage-2 2D Q15^2 test)
+  RHO3_SQ = 66,840,696          (floor(0.2495^2 * 2^30), Stage-3 3D Q15^2 test)
+```
+
+All helpers operate strictly register-to-register on `{r0..r5, ld}`:
+
+```
+Helper DotIn(c1, c2, dst, tmp):   # computes <B_in[:,c1], B_in[:,c2]> -> dst (clobbers tmp, ld)
+  if c1 == c2:
+    ld <- B_in[0, c1]; dst <- smull(ld, ld)
+    for row = 1 .. k-1:
+      ld <- B_in[row, c1]; tmp <- smull(ld, ld); dst <- dst + tmp
+  else:
+    ld <- B_in[0, c1]; tmp_lo <- B_in[0, c2]; dst <- smull(ld, tmp_lo)
+    for row = 1 .. k-1:
+      ld <- B_in[row, c1]; tmp_lo <- B_in[row, c2]; tmp <- smull(ld, tmp_lo); dst <- dst + tmp
+  # k=4 cost: 11 steps (c1 == c2), 15 steps (c1 != c2).
+
+Helper DoubleSumDivSh20_R0(col_a, col_b, R0_r, dst_r, rem_r, tmp_r):
+  # Computes (g_{col_a,0} * g_{col_b,0} * 2^20) / R0 -> dst_r to strictly within < 1 scaled unit
+  # (< e_u = 2^-20 unscaled) using 4 distinct 64-bit regs + ld.
+  # Exploits exact integer identity g_{a,0}*g_{b,0} = sum_{i,j} (B[i,a]*B[j,b]*B[i,0]) * B[j,0].
+  dst_r <- 0; rem_r <- 0
+  if col_a == col_b:
+    for i = 0 .. k-1, j = i .. k-1:          # 4 diagonal + 6 off-diagonal (doubled)
+      # Pass Q:
+      ld <- B_in[i, col_a]; tmp_r_lo <- B_in[j, col_a]; tmp_r <- smull(ld, tmp_r_lo)
+      ld <- B_in[i, 0]; tmp_r <- tmp_r * (int64)ld
+      if i < j: tmp_r <- tmp_r << 1
+      tmp_r <- tdiv(tmp_r, R0_r); ld <- B_in[j, 0]; tmp_r <- tmp_r * (int64)ld; dst_r <- dst_r + tmp_r
+      # Pass R:
+      ld <- B_in[i, col_a]; tmp_r_lo <- B_in[j, col_a]; tmp_r <- smull(ld, tmp_r_lo)
+      ld <- B_in[i, 0]; tmp_r <- tmp_r * (int64)ld
+      if i < j: tmp_r <- tmp_r << 1
+      tmp_r <- trem(tmp_r, R0_r); ld <- B_in[j, 0]; tmp_r <- tmp_r * (int64)ld; rem_r <- rem_r + tmp_r
+  else:
+    for i = 0 .. k-1, j = 0 .. k-1:          # 16 pairs
+      # Pass Q & Pass R identically without the `if i < j` shift
+      ld <- B_in[i, col_a]; tmp_r_lo <- B_in[j, col_b]; tmp_r <- smull(ld, tmp_r_lo)
+      ld <- B_in[i, 0]; tmp_r <- tmp_r * (int64)ld
+      tmp_r <- tdiv(tmp_r, R0_r); ld <- B_in[j, 0]; tmp_r <- tmp_r * (int64)ld; dst_r <- dst_r + tmp_r
+      ld <- B_in[i, col_a]; tmp_r_lo <- B_in[j, col_b]; tmp_r <- smull(ld, tmp_r_lo)
+      ld <- B_in[i, 0]; tmp_r <- tmp_r * (int64)ld
+      tmp_r <- trem(tmp_r, R0_r); ld <- B_in[j, 0]; tmp_r <- tmp_r * (int64)ld; rem_r <- rem_r + tmp_r
+  # Final fold and << 20:
+  tmp_r <- tdiv(rem_r, R0_r); dst_r <- dst_r + tmp_r
+  rem_r <- trem(rem_r, R0_r); rem_r <- rem_r << 20
+  tmp_r <- tdiv(rem_r, R0_r); dst_r <- (dst_r << 20) + tmp_r
+  # k=4 cost: 201 steps (col_a == col_b), 297 steps (col_a != col_b).
+
+Helper RoundDiv64(num_r, den_r, dst_r, tmp_r):   # floor((num + (den>>1)) / den) -> dst_r
+  tmp_r <- den_r >> 1; tmp_r <- num_r + tmp_r
+  dst_r <- tdiv(tmp_r, den_r)
+  if tmp_r < 0:
+    tmp_r <- trem(tmp_r, den_r)
+    if tmp_r < 0: dst_r <- dst_r - 1
+  # Worst-case cost: 9 steps.
+
+Helper FracQ32_by_R0(num_r, R0_r, f_dst_half, tmp_r, q_dst_half=None):
+  # Exact Q32 signed round-remainder f in [-2^31, 2^31-1] (and optional int32 quotient q) of num / R0.
+  # Preserves R0_r; clobbers num_r, tmp_r, ld.
+  tmp_r <- R0_r >> 1; tmp_r <- num_r + tmp_r
+  if q_dst_half != None: ld <- (int32)tdiv(tmp_r, R0_r)
+  num_r <- trem(tmp_r, R0_r)
+  if num_r < 0:
+    num_r <- num_r + R0_r
+    if q_dst_half != None: ld <- ld - 1
+  tmp_r <- R0_r >> 1; num_r <- num_r - tmp_r      # exact signed r in [-R0/2, R0/2)
+  num_r <- num_r << 26                             # |r| <= 3.44e10 < 2^35 => |num_r| < 2^61
+  tmp_r <- tdiv(num_r, R0_r)                       # q_hi
+  num_r <- trem(num_r, R0_r); num_r <- num_r << 6
+  num_r <- tdiv(num_r, R0_r)                       # q_lo
+  tmp_r <- (tmp_r << 6) + num_r
+  if tmp_r == HALF32:
+    tmp_r <- -HALF32
+    if q_dst_half != None: ld <- ld + 1
+  f_dst_half <- (int32)tmp_r
+  if q_dst_half != None: q_dst_half <- ld
+  # Worst-case cost: 19 steps (no q), 23 steps (with q).
+
+Helper FracQ32(num_r, den_r, q_dst_half, f_dst_half, ur_r, tmp_r):
+  # Exact (q_round, f_q32) of num / den for 0 < den < 2^57. Uses ld for q_round temporarily.
+  tmp_r <- den_r >> 1; tmp_r <- num_r + tmp_r
+  ld <- (int32)tdiv(tmp_r, den_r); ur_r <- trem(tmp_r, den_r)
+  if ur_r < 0: ur_r <- ur_r + den_r; ld <- ld - 1
+  tmp_r <- den_r >> 1; ur_r <- ur_r - tmp_r
+  if q_dst_half != None: q_dst_half <- ld
+  neg <- (ur_r < 0)                                # held in control flow (two code tails)
+  if neg: ur_r <- -ur_r
+  # 7 unrolled radix chunks: sh in (5, 5, 5, 5, 5, 5, 2), always ur_r << sh < 2^62 < 2^63:
+  for idx, sh in [(0,5), (1,5), (2,5), (3,5), (4,5), (5,5), (6,2)]:
+    ur_r <- ur_r << sh; tmp_r <- tdiv(ur_r, den_r)
+    if idx == 0: f_dst_half <- (int32)tmp_r
+    else:        f_dst_half <- (int32)(((uint32)f_dst_half << sh) | (uint32)tmp_r)
+    ur_r <- trem(ur_r, den_r)
+  if neg:
+    f_dst_half <- -f_dst_half                      # maps 2^31 -> -2^31 identically in int32
+  else:
+    if (uint32)f_dst_half == HALF32:
+      f_dst_half <- -HALF32
+      if q_dst_half != None: q_dst_half <- q_dst_half + 1
+  # Worst-case cost: 52 steps (49 neg path, 51 pos-clamp path).
+
+Helper MulDivS20_R1s_bin(a_r, b_r, R1s_r, dst_r, rem_r, qf_r):
+  # Exact trunc((a_s * b_s) / R1_s) -> dst_r for |a_s|, |b_s|, R1_s < 2^57 (6 distinct 64-bit regs).
+  rem_r <- tdiv(a_r, R1s_r); dst_r <- rem_r * b_r; a_r <- trem(a_r, R1s_r)
+  r0_neg <- (a_r < 0); if r0_neg: a_r <- -a_r
+  b_neg  <- (b_r < 0); if b_neg:  b_r <- -b_r
+  # Parity neg = r0_neg XOR b_neg carried in control flow (2 final add/sub tails).
+  b_r <- b_r << 7; rem_r <- 0; qf_r <- 0           # align bit 56 of |b_s| to sign bit 63
+  repeat 57 times (unrolled):
+    rem_r <- rem_r << 1; qf_r <- qf_r << 1
+    if rem_r >= R1s_r: rem_r <- rem_r - R1s_r; qf_r <- qf_r + 1
+    if b_r < 0:                                    # tests top bit (bit 63)
+      rem_r <- rem_r + a_r
+      if rem_r >= R1s_r: rem_r <- rem_r - R1s_r; qf_r <- qf_r + 1
+    b_r <- b_r << 1
+  if neg: dst_r <- dst_r - qf_r
+  else:   dst_r <- dst_r + qf_r
+  # Worst-case cost: 12 + 57*14 + 1 = 811 steps.
+
+Helper SquareDivS20_R1s_bin(a_r, R1s_r, dst_r, rem_r, qf_r):
+  # Exact trunc(a_s^2 / R1_s) -> dst_r using ONLY 5 distinct 64-bit regs (preserves R1s_r & 6th reg).
+  rem_r <- tdiv(a_r, R1s_r); qf_r <- trem(a_r, R1s_r)
+  dst_r <- rem_r * (a_r + qf_r); a_r <- qf_r       # a_s^2 / R1_s = q0*(a_s + r0) + r0^2 / R1_s
+  if a_r < 0: a_r <- -a_r
+  rem_r <- 0; qf_r <- 0
+  for bit = 56 down to 0 (unrolled):
+    rem_r <- rem_r << 1; qf_r <- qf_r << 1
+    if rem_r >= R1s_r: rem_r <- rem_r - R1s_r; qf_r <- qf_r + 1
+    if (a_r & (1 << bit)) != 0:                    # 1-step tst + 1-step br; preserves a_r
+      rem_r <- rem_r + a_r
+      if rem_r >= R1s_r: rem_r <- rem_r - R1s_r; qf_r <- qf_r + 1
+  dst_r <- dst_r + qf_r
+  # Worst-case cost: 10 + 57*13 + 1 = 752 steps.
+
+Helper ReturnCol0():
+  for row = 0 .. k-1:
+    ld <- B_in[row, 0]; store ld into output slot (r4_lo, r4_hi, r5_lo, r5_hi)[row]
+  return v[0..k-1]                                 # k=4 cost: 9 steps.
+```
+
+### 4.2 Main Control Flow (`BabaiBlichfeldt_G65k`)
+
+```
+Algorithm BabaiBlichfeldt_G65k(B_in, k):
+
+  # --- STAGE 0: k = 1 and direct b_0 check ---
+  if k == 1: ReturnCol0()                          # [2]
+  DotIn(0, 0, r0, r1)                              # r0 = R0 [11]
+  if r0 <= T: ReturnCol0()                         # [2]  (Stage 0 fallthrough = 15 steps)
+
+  # --- STAGE 1: 1D Dirichlet on b_1 (Q1 = 4) ---
+  DotIn(1, 0, r1, r2)                              # r1 = g10 [15]
+  r3 <- r1                                         # [1]
+  FracQ32_by_R0(r3, r0, r2_lo, r4)                 # r2_lo = u10 (Q32) [19]
+  r2_hi <- 0; r3_lo <- 1                           # d0 = 0, m1 = 1 [2]
+  loop_s1:
+    r2_hi <- (int32)(r2_hi + r2_lo)                # d0 += u10 (mod 2^32) [1]
+    ld <- (uint32)(r2_hi + T5_32)                  # [1]
+    if (uint32)ld <= 2 * T5_32: break              # [2]
+    r3_lo <- r3_lo + 1                             # [1]
+    if r3_lo <= 4: goto loop_s1                    # [2]  (<= 4 iters => <= 25 steps)
+  r4 <- (int64)r3_lo * r1                          # m1 * g10 [1]
+  RoundDiv64(r4, r0, r4, r5)                       # r4 = c0 (|c0| <= 17 fits in r4_lo) [9]
+  r5 <- 0                                          # nv = 0 (r1 = g10 is now DEAD!) [1]
+  for row = 0 .. k-1:                              # Pass 1: nv in r5 (int32 vr in r3_hi, r1 scratch) [4*7 = 28]
+    ld <- B_in[row, 1]; r3_hi <- r3_lo * ld
+    ld <- B_in[row, 0]; r2_hi <- r4_lo * ld
+    r3_hi <- r3_hi - r2_hi; r1 <- smull(r3_hi, r3_hi); r5 <- r5 + r1
+  if r5 <= T:                                      # [2]
+    # Pass 2 (early exit): r0_lo <- r3_lo (m1), r0_hi <- r4_lo (c0), write v[0..k-1] into r4, r5 & return
+    r0_lo <- r3_lo; r0_hi <- r4_lo
+    for row = 0 .. k-1:
+      ld <- B_in[row, 1]; r1_lo <- r0_lo * ld
+      ld <- B_in[row, 0]; r1_hi <- r0_hi * ld
+      r1_lo <- r1_lo - r1_hi; store r1_lo into (r4_lo, r4_hi, r5_lo, r5_hi)[row]
+    return v[0..k-1]
+  if k == 2: ReturnCol0()                          # [2]  (Stage 1 fallthrough = 105 steps)
+
+  # --- STAGE 2: 2D Blichfeldt Disk on b_2 (Q2 = 26) ---
+  # Live: r0 = R0, r2_lo = u10. Free: r1, r3, r4, r5, ld.
+  DoubleSumDivSh20_R0(1, 1, r0, r3, r4, r5)        # r3 = (g10^2 << 20) / R0 [201]
+  DotIn(1, 1, r4, r5)                              # r4 = G11 [11]
+  r3 <- (r4 << 20) - r3                            # r3 = R1_s [2]
+  DoubleSumDivSh20_R0(1, 2, r0, r1, r4, r5)        # r1 = (g10*g20 << 20) / R0 [297]
+  DotIn(2, 1, r4, r5)                              # r4 = g21 [15]
+  r1 <- (r4 << 20) - r1                            # r1 = S21_s [2]
+  FracQ32(r1, r3, r0_lo, r2_hi, r4, r5)            # r0_lo = q21 (R0 dropped), r2_hi = u21 [52]
+  r4 <- 0                                          # g20_red = <b0, b2 - q21*b1> [1]
+  for row = 0 .. k-1:                              # [4*7 = 28]
+    ld <- B_in[row, 1]; r5 <- smull(r0_lo, ld)
+    ld <- B_in[row, 2]; r5 <- (int64)ld - r5
+    ld <- B_in[row, 0]; r5 <- (int64)ld * r5; r4 <- r4 + r5
+  DotIn(0, 0, r0, r5)                              # r0 = R0 [11]
+  FracQ32_by_R0(r4, r0, r4_lo, r5)                 # r4_lo = u20 (Q32) [19]
+  # Stage-2 loop: r1=S21_s, r2=(u10,u21), r3=R1_s, r4=(u20,m2), r0=(d1,d0), r5=scratch
+  r0_lo <- 0; r0_hi <- 0; r4_hi <- 1               # d1 = 0, d0 = 0, m2 = 1 [3]
+  loop_s2:
+    r5 <- (int64)r0_lo + (int64)r2_hi              # t1 = d1 + u21 [1]
+    r0_lo <- (int32)r5                             # d1 = (int32)t1 [1]
+    r5 <- (r5 + HALF32) >> 32                      # s1 in {-1, 0, +1} [2]
+    r0_hi <- (int32)(r0_hi + r4_lo)                # d0 += u20 [1]
+    r5_lo <- r5_lo * r2_lo                         # s1 * u10 [1]
+    r0_hi <- (int32)(r0_hi - r5_lo)                # d0 -= s1 * u10 [1]
+    r5_lo <- r0_lo >> 17; r5_hi <- r5_lo * r5_lo   # (d1_15)^2 [2]
+    r5_lo <- r0_hi >> 17; r5_lo <- r5_lo * r5_lo   # (d0_15)^2 [2]
+    r5_hi <- r5_hi + r5_lo                         # Q15^2 norm [1]
+    if r5_hi <= RHO2_SQ: break                     # [2]
+    r4_hi <- r4_hi + 1                             # m2++ [1]
+    if r4_hi <= 26: goto loop_s2                   # [2]  (<= 26 iters => <= 442 steps)
+  # Stage-2 reconstruction: r0, r2, r5, ld ALL FREE
+  r5 <- (int64)r4_hi * r1                          # m2 * S21_s [1]
+  RoundDiv64(r5, r3, r5, r0)                       # r5 = c1 (|c1| <= 703) [9]
+  r4_lo <- (int32)r5                               # r4 = (c1, m2) [1]
+  DotIn(0, 0, r0, r2)                              # r0 = R0 [11]
+  r5 <- 0                                          # num_c0 [1]
+  for row = 0 .. k-1:                              # [4*8 = 32]
+    ld <- B_in[row, 2]; r2_lo <- r4_hi * ld
+    ld <- B_in[row, 1]; r2_hi <- r4_lo * ld
+    r2_lo <- r2_lo - r2_hi
+    ld <- B_in[row, 0]; r2 <- smull(r2_lo, ld); r5 <- r5 + r2
+  RoundDiv64(r5, r0, r5, r2)                       # r5 = c0 (|c0| <= 2,917 fits in r5_lo) [9]
+  r2 <- 0                                          # Pass 1: nv in r2 (int32 vr in r0_lo) [1]
+  for row = 0 .. k-1:                              # [4*10 = 40]
+    ld <- B_in[row, 2]; r0_lo <- r4_hi * ld
+    ld <- B_in[row, 1]; r0_hi <- r4_lo * ld; r0_lo <- r0_lo - r0_hi
+    ld <- B_in[row, 0]; r0_hi <- r5_lo * ld; r0_lo <- r0_lo - r0_hi
+    r0 <- smull(r0_lo, r0_lo); r2 <- r2 + r0
+  if r2 <= T:                                      # [2]
+    # Pass 2 (early exit): r0 <- r4 (c1, m2), r1_lo <- r5_lo (c0), build v[0..k-1] in r4, r5 & return
+    r0 <- r4; r1_lo <- r5_lo
+    for row = 0 .. k-1:
+      ld <- B_in[row, 2]; r2_lo <- r0_hi * ld
+      ld <- B_in[row, 1]; r2_hi <- r0_lo * ld; r2_lo <- r2_lo - r2_hi
+      ld <- B_in[row, 0]; r2_hi <- r1_lo * ld; r2_lo <- r2_lo - r2_hi
+      store r2_lo into (r4_lo, r4_hi, r5_lo, r5_hi)[row]
+    return v[0..k-1]
+  if k == 3: ReturnCol0()                          # [2]  (Stage 2 fallthrough = 1,190 steps)
+
+  # --- STAGE 3 SETUP (k = 4): exact R2_s, S32_s, (q32, a2), (q21, u21), u20, (q31_tot, a1), a0, u10 ---
+  # Live: r1 = S21_s, r3 = R1_s. Free: r0, r2, r4, r5, ld.
+  DotIn(0, 0, r0, r5); DoubleSumDivSh20_R0(1, 3, r0, r2, r4, r5)
+  DotIn(3, 1, r4, r5); r2 <- (r4 << 20) - r2                   # r2 = S31_s [325]
+  MulDivS20_R1s_bin(r1, r2, r3, r4, r5, r0)                    # r4 = (S21_s*S31_s)/R1_s [811]
+  DotIn(0, 0, r0, r5); DoubleSumDivSh20_R0(1, 2, r0, r1, r2, r5)
+  DotIn(2, 1, r2, r5); r1 <- (r2 << 20) - r1                   # r1 = S21_s [325]
+  SquareDivS20_R1s_bin(r1, r3, r2, r5, r0)                     # r2 = (S21_s^2)/R1_s (r4 preserved) [752]
+  DotIn(0, 0, r0, r5); DoubleSumDivSh20_R0(2, 3, r0, r1, r3, r5)
+  r4 <- r4 + r1; DotIn(3, 2, r1, r5); r4 <- (r1 << 20) - r4    # r4 = S32_s [326]
+  DoubleSumDivSh20_R0(2, 2, r0, r1, r3, r5)
+  r2 <- r2 + r1; DotIn(2, 2, r1, r5); r2 <- (r1 << 20) - r2    # r2 = R2_s [215]
+  FracQ32(r4, r2, r1_lo, r1_hi, r3, r5)                        # r1_lo = q32, r1_hi = a2 (Q32) [52]
+  # Now r2, r4 DEAD! Live: r0 = R0, r1 = (q32, a2).
+  DoubleSumDivSh20_R0(1, 1, r0, r3, r4, r5); DotIn(1, 1, r4, r5); r3 <- (r4 << 20) - r3  # r3 = R1_s [214]
+  DoubleSumDivSh20_R0(1, 2, r0, r2, r4, r5); DotIn(2, 1, r4, r5); r2 <- (r4 << 20) - r2  # r2 = S21_s [314]
+  FracQ32(r2, r3, r4_lo, r4_hi, r0, r5)                        # r4_lo = q21, r4_hi = u21 (R0 dropped) [52]
+  r1_lo <- ((r1_lo & 0x1FF) << 8) | ((r4_lo & 0x3F) << 17)     # pack q32[8..16], q21[17..22] [5]
+  r2 <- 0                                                      # g20_red -> r2 [29]
+  for row = 0 .. 3:
+    ld <- B_in[row, 1]; r5 <- smull(r4_lo, ld); ld <- B_in[row, 2]; r5 <- (int64)ld - r5
+    ld <- B_in[row, 0]; r5 <- (int64)ld * r5; r2 <- r2 + r5
+  DotIn(0, 0, r0, r5); FracQ32_by_R0(r2, r0, r2_hi, r5)        # r0 = R0, r2_hi = u20 [30]
+  r2_lo <- r4_hi                                               # r2 = (u21, u20) [1]
+  # S31_s via exact (q10, u10) split -> (q31_0, a1_raw):
+  DotIn(1, 0, r4, r5); FracQ32_by_R0(r4, r0, r4_lo, r5, q_dst_half=r4_hi)  # r4=(u10, q10) [38]
+  DotIn(3, 0, r0, r5)                                          # r0 = g30 (R0 dropped) [15]
+  r4_hi <- (r4_hi << 16) + (r4_lo >> 16)                       # (q10<<16) + u10_hi [3]
+  r5 <- ((int64)r4_hi * r0) << 4                               # [2]
+  r4_hi <- r4_lo - ((r4_lo >> 16) << 16)                       # u10_lo in [0, 65535] [3]
+  r0 <- ((int64)r4_hi * r0) >> 12; r5 <- r5 + r0               # r5 = term31 [3]
+  DotIn(3, 1, r0, r4); r5 <- (r0 << 20) - r5                   # r5 = S31_s [17]
+  FracQ32(r5, r3, r4_lo, r4_hi, r5, r0)                        # r4=(q31_0, a1_raw); R1_s DEAD! [52]
+  # Compute a1, q31_tot, a0, u10:
+  ld <- sext9(r1_lo >> 8)                                      # q32 [2]
+  r5 <- (int64)r4_hi - smull(ld, r2_lo)                        # t_a1 = a1_raw - q32*u21 [2]
+  r4_hi <- (int32)r5                                           # r4_hi = a1 (Q32) [1]
+  r5 <- (r5 + HALF32) >> 32; r4_lo <- r4_lo + (int32)r5        # r4_lo = q31_tot = q31_0 + s31 [3]
+  r1_lo <- (r1_lo & 0x7FFFFF) | ((r4_lo & 0x1FF) << 23)        # pack q31_tot[23..31] [4]
+  DotIn(0, 0, r0, r5)                                          # r0 = R0 [11]
+  r3 <- 0                                                      # g30 - q31_tot*g10 -> r3 [29]
+  for row = 0 .. 3:
+    ld <- B_in[row, 1]; r5 <- smull(r4_lo, ld); ld <- B_in[row, 3]; r5 <- (int64)ld - r5
+    ld <- B_in[row, 0]; r5 <- (int64)ld * r5; r3 <- r3 + r5
+  FracQ32_by_R0(r3, r0, r3_hi, r5)                             # frac((g30 - q31_tot*g10)/R0) [19]
+  ld <- sext9(r1_lo >> 8)                                      # q32 [2]
+  r3_hi <- (int32)(r3_hi - ld * r2_hi)                         # r3_hi = a0 (Q32) [2]
+  r3_lo <- r4_hi                                               # r3 = (a1, a0) [1]
+  DotIn(1, 0, r4, r5); FracQ32_by_R0(r4, r0, r4_lo, r5)        # r4_lo = u10 (Q32); R0 DEAD! [34]
+
+  # Arrange exact Stage-3 Loop state ({r0..r5, ld} = 416 bits):
+  #   r0 = (u10 [Q32], u21_30 [Q30]),  r1 = (u20 [Q32], a2_30 [Q30]),
+  #   r2 = (a1_30 [Q30], a0 [Q32]),    r3 = (d2 [Q30], d1 [Q30]),
+  #   r4 = (d0 [Q32], qpack [e3[7], q32[8..16], q21[17..22], q31_tot[23..31]]),
+  #   r5 = scratch,                    ld = m3 (1..123).
+  r4_hi <- r1_lo; r0_lo <- r4_lo; r0_hi <- r2_lo >> 2; r1_lo <- r2_hi; r1_hi <- r1_hi >> 2
+  r2_lo <- r3_lo >> 2; r2_hi <- r3_hi; r3_lo <- 0; r3_hi <- 0; r4_lo <- 0; ld <- 1   # [13]
+  if r1_hi < 0:                                                # normalize a2_30 >= 0 [6]
+    r1_hi <- -r1_hi; r2_lo <- -r2_lo; r2_hi <- -r2_hi; r4_hi <- r4_hi | 0x80
+
+  # --- STAGE 3 LOOP: 3D Blichfeldt Ball (m3 = 1..123 in ld) ---
+  # 4-way specialization on (a1_30 >= 0) and (a1_30 >= u21_30) [4] -> single-sided d1 wrap per branch!
+  # Tail duplication: the post-wrap tail (d0 += a0, Q15^2 ball test, ld++ & loop back-edge) is duplicated
+  # into both the `d2 >= HALF30` and `else` arms, eliminating any merge `jmp` step.
+  # Shown below for the (a1_30 >= 0, a1_30 >= u21_30) branch; the other 3 branches have identical
+  # step count (only swapping `>= HALF30 / - ONE30 / - u10` with `< -HALF30 / + ONE30 / + u10`).
+  loop_s3:
+    r3_lo <- r3_lo + r1_hi                                     # d2 += a2_30 [1]
+    if r3_lo >= HALF30:                                        # [2]
+      r3_lo <- r3_lo - ONE30                                   # d2 -= 1 [1]
+      r3_hi <- r3_hi - r0_hi                                   # d1 -= u21_30 [1]
+      r4_lo <- (int32)(r4_lo - r1_lo)                          # d0 -= u20 [1]
+      r3_hi <- r3_hi + r2_lo                                   # d1 += a1_30 [1]
+      if r3_hi >= HALF30:                                      # (or < -HALF30 if a1_30 < u21_30) [2]
+        r3_hi <- r3_hi - ONE30; r4_lo <- (int32)(r4_lo - r0_lo)# (or + ONE30, + u10) [2]
+      # Duplicated tail (zero merge jmp):
+      r4_lo <- (int32)(r4_lo + r2_hi)                          # d0 += a0 (mod 2^32) [1]
+      r5_lo <- r3_lo >> 15; r5_hi <- r5_lo * r5_lo             # (d2_15)^2 [2]
+      r5_lo <- r3_hi >> 15; r5_lo <- r5_lo * r5_lo; r5_hi <- r5_hi + r5_lo   # + (d1_15)^2 [3]
+      r5_lo <- r4_lo >> 17; r5_lo <- r5_lo * r5_lo; r5_hi <- r5_hi + r5_lo   # + (d0_15)^2 [3]
+      if r5_hi <= RHO3_SQ: goto stage3_found                   # [2]
+      ld <- ld + 1                                             # m3++ [1]
+      if ld <= 123: goto loop_s3                               # [2]  (worst-case arm: 25 steps/iter)
+    else:
+      r3_hi <- r3_hi + r2_lo                                   # d1 += a1_30 [1]
+      if r3_hi >= HALF30:                                      # (or < -HALF30 if a1_30 < 0) [2]
+        r3_hi <- r3_hi - ONE30; r4_lo <- (int32)(r4_lo - r0_lo)# (or + ONE30, + u10) [2]
+      # Duplicated tail (zero merge jmp):
+      r4_lo <- (int32)(r4_lo + r2_hi)                          # d0 += a0 (mod 2^32) [1]
+      r5_lo <- r3_lo >> 15; r5_hi <- r5_lo * r5_lo             # (d2_15)^2 [2]
+      r5_lo <- r3_hi >> 15; r5_lo <- r5_lo * r5_lo; r5_hi <- r5_hi + r5_lo   # + (d1_15)^2 [3]
+      r5_lo <- r4_lo >> 17; r5_lo <- r5_lo * r5_lo; r5_hi <- r5_hi + r5_lo   # + (d0_15)^2 [3]
+      if r5_hi <= RHO3_SQ: goto stage3_found                   # [2]
+      ld <- ld + 1                                             # m3++ [1]
+      if ld <= 123: goto loop_s3                               # [2]  (else arm: 22 steps/iter)
+  # (<= 122*25 + 22 = 3,072 steps across all 123 iterations)
+
+  # --- STAGE 3 RECONSTRUCTION (2-Pass, Zero Register Collision, Zero Division in c2/c1) ---
+  stage3_found:
+  r3_lo <- ld                                                  # r3_lo = m3 [1]
+  r5_lo <- r4_hi & 0x80; if r5_lo != 0: r1_hi <- -r1_hi; r2_lo <- -r2_lo   # undo e3 [5]
+  r5 <- smull(r3_lo, r1_hi); r5 <- (r5 + HALF30) >> 30; r3_hi <- (int32)r5 # r3_hi = dk2 [4]
+  r5_lo <- sext9(r4_hi >> 8); r1_lo <- r3_lo * r5_lo + r3_hi               # r1_lo = c2 [4]
+  r5 <- smull(r3_lo, r2_lo); r2 <- smull(r3_hi, r0_hi)         # r2 is dead once r2_lo is read [2]
+  r5 <- r5 - r2; r5 <- (r5 + HALF30) >> 30; r0_lo <- (int32)r5 # r0_lo = dk1 [4]
+  r5_lo <- sext9(r4_hi >> 23); r5_hi <- sext6(r4_hi >> 17)                 # q31_tot, q21 [4]
+  r1_hi <- r3_lo * r5_lo - r1_lo * r5_hi + r0_lo                           # r1_hi = c1 [4]
+  # Live: r3_lo = m3, r1 = (c2, c1). Free: r0, r2, r4, r5, ld.
+  DotIn(0, 0, r0, r5)                                          # r0 = R0 [11]
+  r2 <- 0                                                      # num_c0 -> r2 [45]
+  for row = 0 .. 3:
+    ld <- B_in[row, 3]; r4 <- smull(r3_lo, ld)
+    ld <- B_in[row, 2]; r5 <- smull(r1_lo, ld); r4 <- r4 - r5
+    ld <- B_in[row, 1]; r5 <- smull(r1_hi, ld); r4 <- r4 - r5
+    ld <- B_in[row, 0]; r4 <- r4 * (int64)ld;   r2 <- r2 + r4
+  RoundDiv64(r2, r0, r2, r5)                                   # r2_lo = c0 [9]
+  r2_hi <- r3_lo                                               # r2 = (c0, m3), r1 = (c2, c1) [1]
+  # Pass 1: nv -> r0 (r3 = vr, r4 = prod, ld = B_in load) [53]
+  r0 <- 0
+  for row = 0 .. 3:
+    ld <- B_in[row, 3]; r3 <- smull(r2_hi, ld)
+    ld <- B_in[row, 2]; r4 <- smull(r1_lo, ld); r3 <- r3 - r4
+    ld <- B_in[row, 1]; r4 <- smull(r1_hi, ld); r3 <- r3 - r4
+    ld <- B_in[row, 0]; r4 <- smull(r2_lo, ld); r3 <- r3 - r4
+    r3 <- r3 * r3; r0 <- r0 + r3
+  if r0 <= T:                                                  # [2]
+    # Pass 2: r0 and r3 FREE full 64-bit scratch; write v[0..3] into r4, r5 & return [49]
+    for row = 0 .. 3:
+      ld <- B_in[row, 3]; r0 <- smull(r2_hi, ld)
+      ld <- B_in[row, 2]; r3 <- smull(r1_lo, ld); r0 <- r0 - r3
+      ld <- B_in[row, 1]; r3 <- smull(r1_hi, ld); r0 <- r0 - r3
+      ld <- B_in[row, 0]; r3 <- smull(r2_lo, ld); r0 <- r0 - r3
+      store (int32)r0 into (r4_lo, r4_hi, r5_lo, r5_hi)[row]
+    return v[0..3]
+  ReturnCol0()                                                 # |det B_in| >= 256 proven! [9]
+```
+
+---
+
+## 5. Correctness, Fixed-Point Error Closure, and Overflow Analysis
+
+### 5.1 Lattice Membership and Nonzeroness
+
+Every exit returns either:
+- `B_in[:, 0] = B_in · e₁` (`k = 1`, Stage 0, or `k = 2, 3, 4` fallback), which is a basis column of full-rank `B_in`, hence `v ∈ L \ {0}`; or
+- `v = m_j b_j − ∑_{i<j} c_i b_i` (`j ∈ {1, 2, 3}`) with integer coefficients and `m_j ∈ {1, …, Q_j}` strictly positive (`m_j ≥ 1`). Since `B_in` has full rank, a nonzero integer linear combination of its columns is strictly nonzero and lies in `L = B_in · ℤ^k`.
+
+### 5.2 Prefix Norm Floors, Coefficient Bounds, and Fixed-Point Error Closure
+
+Let `e_u = 2^{-20} = 9.5367 × 10^{-7}` denote one scaled unit in `2^{20}`-scaled Gram quantities (`R1_s, S21_s, R2_s, S31_s, S32_s`).
+
+1. **Stage 0 fallthrough:** `R₀ ≥ T + 1 = 4,294,967,297`.
+2. **Stage 1 (`Q₁ = 4`):** `FracQ32_by_R0(g₁₀, R₀)` has error `≤ 2^{-32} = 2.33 × 10^{-10}`. Over `m₁ ≤ 4` additions, `|δ₀_hat − δ₀| ≤ 4 · 2^{-32} < 10^{-9}`. By 1D Dirichlet, some `m₁* ∈ {1..4}` has `|δ₀(m₁*)| ≤ 0.200`, so `|δ₀_hat| < 0.200001 < 0.2005 = T5_32 / 2^{32}` triggers the break (completeness). At the triggering `m₁`, exact `|δ₀| ≤ 0.20051`.
+   - If `k = 2` and `d ≤ 8`: `R₁ = d² / R₀ ≤ 64 / T = 1.49 × 10^{-8}`, so `‖v‖₂² ≤ 16 R₁ + 0.20051² · (2 M²) = 1.381 × 10^9 < T`, forcing early exit. Thus `nv > T` proves `d ≥ 9`, validating `ReturnCol0()`.
+   - If `k ≥ 3` and `nv > T`: `4² R₁ + 0.20051² D₁ > T`, yielding the exact prefix floor:
+     ```
+     R₁ > (T − 0.20051² D₁) / 16 = 95,762,108  (> 9.57 × 10^7),   |μ₂₁| ≤ √(D₁ / R₁) ≤ 26.79  ⇒  |q₂₁| ≤ 27.
+     ```
+3. **Stage 2 (`Q₂ = 26`, `ρ₂ = 0.220`):**
+   - `DoubleSumDivSh20_R0` computes the exact integer identity `dst · R₀ + rem = g_{a,0} g_{b,0}`, so after final folding and `tdiv(rem << 20, R₀)`, `|(rem << 20)/R₀ − tdiv(rem << 20, R₀)| < 1`, hence `|err(R₁)| < e_u` and `|err(S₂₁)| < e_u` strictly.
+   - Hence `rel_{R₁} ≤ e_u / R_{1,\min} = 9.96 × 10^{-15}` and `err(u₂₁) ≤ e_u / R_{1,\min} + 26.79 · rel_{R₁} + 2^{-32} = 5.09 × 10^{-10}`. Also `err(u₂₀), err(u₁₀) ≤ 2^{-32}`.
+   - Over `m₂ ≤ 26` steps, let `K₁_hat(m₂)` and `K₁_exact(m₂)` denote the cumulative wrap counts of `d₁`; because `d₁_hat(m₂) − d₁_exact(m₂) = (K₁_exact − K₁_hat) + m₂ · err(u₂₁)` and `|d₁_hat|, |d₁_exact| ≤ 0.5`, whenever either trajectory lies inside the disk (`|d₁| < 0.25`), `|d₁_hat − d₁_exact| < 0.75 < 1` forces `K₁_hat = K₁_exact` (self-healing wrap congruence) and hence `|d_hat − d_exact| ≤ 26 · (5.09 × 10^{-10} + 2 · 2^{-32}) = 2.54 × 10^{-8}` per coordinate. `Q15` truncation (`>> 17`) adds at most `2^{-15} = 3.052 × 10^{-5}` per coordinate (`≤ 4.316 × 10^{-5}` Euclidean).
+   - Completeness: at the 2D Blichfeldt witness `m₂* ∈ {1..26}`, `‖d_exact‖₂ < 0.220`, so `‖d_15‖₂ < 0.220044 < 0.2205 = √(RHO2_SQ / 2^{30})`.
+   - Soundness & `R₂` floor: at the triggering `m₂`, `‖d_exact‖₂ ≤ 0.220544`. For `k = 3` and `d ≤ 41`, `R₂ = d² / (R₀ R₁) ≤ 1681 / (4.295 × 10^9 · 9.57 × 10^7) = 4.09 × 10^{-15}`, so `‖v‖₂² ≤ 26² R₂ + 0.220544² (3 M²) = 2.507 × 10^9 < T`, proving `nv > T ⇒ d ≥ 42` (`ReturnCol0()` valid). For `k = 4`, `nv > T` proves:
+     ```
+     R₂ > (T − 0.220544² D₁) / 26² = 1,409,063  (> 1,408,800),   |μ₃₂| ≤ √(D₁ / R₂) ≤ 220.84  ⇒  |q₃₂| ≤ 221.
+     ```
+4. **Stage 3 (`Q₃ = 123`, `ρ₃ = 0.249`):**
+   - `MulDivS20_R1s_bin` and `SquareDivS20_R1s_bin` compute exact integer truncations (`err ≤ e_u` unscaled). Using `|S₂₁| / R₁ ≤ √(D₁ / R₁) ≤ 26.79` and `S₂₁² / R₁² ≤ D₁ / R₁ ≤ 718`, total unscaled error in `R₂` and `S₃₂` satisfies:
+     ```
+     |err(R₂)|, |err(S₃₂)| ≤ e_u · (1 + 1 + 2 · 26.79 + 718) = 773.6 · e_u = 7.38 × 10^{-4}.
+     ```
+   - Thus `rel_{R₂} ≤ 7.38 × 10^{-4} / 1.4088 × 10^6 = 5.24 × 10^{-10}`, and:
+     ```
+     err(a₂) ≤ (7.38 × 10^{-4} / 1.4088 × 10^6) + 220.86 · (5.24 × 10^{-10}) + 2^{-32} + 2^{-30} = 1.17 × 10^{-7}.
+     ```
+   - In Stage 3 Step 9, `S₃₁_s` uses the `(q₁₀, u₁₀)` split: `|g₁₀ / R₀ − (q₁₀ + u₁₀ / 2^{32})| ≤ 2^{-32}`, so `|err(S₃₁)| ≤ 2^{-32} D₁ + e_u = 16.001` unscaled. Dividing by `R₁ ≥ 9.57 × 10^7` gives `err(a₁_raw) ≤ 1.672 × 10^{-7}`, hence:
+     ```
+     err(a₁) ≤ 1.672 × 10^{-7} + 221 · (5.09 × 10^{-10}) + 2^{-30} = 2.81 × 10^{-7},
+     err(a₀) ≤ 2^{-32} + 221 · 2^{-32} = 5.17 × 10^{-8}.
+     ```
+   - **Accumulated loop error over `m₃ ≤ 123` iterations (self-healing wrap congruence):** Let `K₂_hat(m₃), K₂_exact(m₃)` be the cumulative integer wraps of `d₂`. Because `d₂_hat(m₃) − d₂_exact(m₃) = (K₂_exact − K₂_hat) + m₃ · err(a₂)` with `|d₂_hat|, |d₂_exact| ≤ 0.5` and `|m₃ · err(a₂)| < 2 × 10^{-5}`, whenever either vector satisfies `|d₂| < 0.25` (which holds both at the Blichfeldt witness `m₃*` and at any triggering `m₃`), `|d₂_hat − d₂_exact| < 0.75 < 1` forces `K₂_hat(m₃) = K₂_exact(m₃)` identically — even if an earlier intermediate step `m < m₃` crossed `±1/2` differently. Given `K₂_hat = K₂_exact`, the same argument on `d₁_hat(m₃) − d₁_exact(m₃) = (K₁_exact − K₁_hat) + m₃ · err(a₁) − K₂ · err(u₂₁)` forces `K₁_hat(m₃) = K₁_exact(m₃)`, and then `d₀_hat(m₃) − d₀_exact(m₃)` agrees modulo `1` with zero integer wrap discrepancy. Hence per-coordinate loop + `Q15` (`2^{-15} = 3.052 × 10^{-5}`) errors are bounded by:
+     ```
+     e₂ ≤ 123 · (1.17 × 10^{-7}) + 3.052 × 10^{-5} = 4.49 × 10^{-5},
+     e₁ ≤ 123 · (2.81 × 10^{-7} + 2^{-30}) + 3.052 × 10^{-5} = 6.52 × 10^{-5},
+     e₀ ≤ 123 · (5.17 × 10^{-8} + 2 · 2^{-32}) + 3.052 × 10^{-5} = 3.69 × 10^{-5},
+     ‖d_15 − d_exact‖₂ ≤ √(e₂² + e₁² + e₀²) = 8.74 × 10^{-5}.
+     ```
+   - **Completeness (`m₃*` triggers):** `0.2490 + 8.74 × 10^{-5} = 0.249088 < 0.249500 = √(RHO3_SQ / 2^{30})` (`4.7×` error margin).
+   - **Soundness & Reconstruction Exactness:** At the triggering `m₃ ∈ {1..123}`, `‖d_exact‖₂ ≤ 0.249588`, so each `|δ_i(m₃)| < 0.250`, leaving `> 0.250` distance from every half-integer boundary. Thus `dk₂ = round(m₃ a₂)` and `dk₁ = round(m₃ a₁ − dk₂ u₂₁)` (with `|m₃ err(a₂)| ≤ 1.44 × 10^{-5}` and `|m₃ err(a₁) + 62 err(u₂₁)| ≤ 3.46 × 10^{-5} ≪ 0.25`) recover the **exact** Babai integers `c₂ = m₃ q₃₂ + dk₂` and `c₁ = m₃ q₃₁_tot − c₂ q₂₁ + dk₁`, and `c₀ = round((m₃ g₃₀ − c₂ g₂₀ − c₁ g₁₀) / R₀)` is exact.
+   - If `d ≤ 255`, then `R₃ = d² / (R₀ R₁ R₂) ≤ 255² / (4.295 × 10^9 · 9.57 × 10^7 · 1.4088 × 10^6) = 1.12 × 10^{-19}`, so `123² R₃ = 1.70 × 10^{-15}` and:
+     ```
+     ‖v‖₂² ≤ 1.70 × 10^{-15} + 0.249588² · 68,718,428,164 = 4,280,762,566 < 4,294,967,296 = T
+     ```
+     (**`+14,204,730` integer margin below `T`**). Therefore `nv > T` unconditionally implies `d ≥ 256`, making `ReturnCol0()` valid on every `k = 4` basis.
+
+### 5.3 Exact Range & Overflow Verification
+
+Every intermediate fits with wide headroom in its declared register/field width:
+- **`DoubleSumDivSh20_R0`:** `|2 · B[i,a] B[j,b] B[i,0]| ≤ 2 M³ = 4.504 × 10^{15} < 2^{52}`; `|rem_r| ≤ 16 M R₀ ≤ 1.441 × 10^{17} < 2^{57.1} ≪ 2^{63}` (`64×` headroom); `|dst_r| ≤ D₁ · 2^{20} = 7.206 × 10^{16} < 2^{56.1} ≪ 2^{63}`.
+- **`MulDivS20_R1s_bin` & `SquareDivS20_R1s_bin`:** All operands `< 2^{57}`; `|q₀ · S₃₁_s| ≤ D₁ · 2^{20} < 2^{57}` (by `√R₁` cancellation); `|q₀(S₂₁_s + r₀)| ≤ 2 D₁ · 2^{20} < 2^{58}`; loop invariant `0 ≤ rem < R₁_s < 2^{57}` keeps `rem << 1` and `rem + ur < 2 R₁_s < 2^{58} ≪ 2^{63}`.
+- **Bit-packed `r4_hi` (`qpack`):** `|q₃₂| ≤ 221 < 256` (`9`-bit signed `[-256, 255]`), `|q₂₁| ≤ 27 < 32` (`6`-bit signed `[-32, 31]`), `|q₃₁_tot| = |q₃₁_0 + s₃₁| ≤ 27 + 111 = 138 < 256` (`9`-bit signed `[-256, 255]`), plus `e₃` (`1` bit at bit `7`) = `25` bits inside `32`-bit `r4_hi` (`7` spare bits).
+- **Stage-3 `Q30` loop wraps:** After normalizing `a₂_30 ∈ [0, 2^{29}]`, `d₂ + a₂_30 ∈ [−2^{29}, 2^{30} − 1]`, so a single `if d₂ ≥ 2^{29}: d₂ -= 2^{30}` restores `[−2^{29}, 2^{29} − 1]`. For `d₁`, specializing on the signs of `a₁_30` and `a₁_30 − u₂₁_30` guarantees `d₁_new` lies in `[−2^{29}, 3·2^{29} − 1]` (upward branch) or `[−3·2^{29} + 1, 2^{29} − 1]` (downward branch), so a single `±2^{30}` wrap restores `[−2^{29}, 2^{29} − 1]` strictly without `int32` overflow (`3 · 2^{29} < 2^{31}`).
+- **Stage-3 `Q15²` ball sum:** `|d_i >> 15| ≤ 16,384`, so `(d₂_15)² + (d₁_15)² + (d₀_15)² ≤ 3 · 2^{28} = 805,306,368 < 2^{31}`.
+- **Stage-3 reconstruction:** `|c₂| ≤ 123 · 221 + 62 = 27,245`; `|dk₁| = |round(m₃ a₁ − dk₂ u₂₁)| ≤ round(61.5 + 31.0) = 93`; `|c₁| ≤ 123 · 138 + 27,245 · 27 + 93 = 752,682`; `|num_c0| ≤ (123 + 27,245 + 752,682) D₁ = 5.36 × 10^{16} ≪ 2^{63}`; `|c₀| ≤ 1.25 × 10^7 ≪ 2^{31}`; `|v[r]| ≤ 124 · 262,142 = 3.25 × 10^7 ≪ 2^{31}`; `nv ≤ 124² D₁ = 1.057 × 10^{15} ≪ 2^{63}`.
+
+---
+
+## 6. Exact Worst-Case Work Accounting (`8,297 ≤ W = 8,500` Steps)
+
+Every helper's worst-case cost for `k = 4` (lower dimensions `k ∈ {1, 2, 3}` are strictly cheaper):
+- `DotIn(c, c)`: `11` steps (`4` loads, `4` muls, `3` adds).
+- `DotIn(c₁, c₂)`: `15` steps (`8` loads, `4` muls, `3` adds).
+- `DoubleSumDivSh20_R0(a == b)`: `2 + 4(18) + 6(20) + 7 = 201` steps.
+- `DoubleSumDivSh20_R0(a ≠ b)`: `2 + 16(18) + 7 = 297` steps.
+- `RoundDiv64`: `9` steps (`shr, add, tdiv, cmp, br, trem, cmp, br, sub`).
+- `FracQ32_by_R0`: `19` steps (no `q`), `23` steps (with `q`).
+- `FracQ32`: `52` steps (`≤ 49` on negative remainder, `≤ 51` on positive-clamp path).
+- `MulDivS20_R1s_bin`: `12 + 57(14) + 1 = 811` steps.
+- `SquareDivS20_R1s_bin`: `10 + 57(13) + 1 = 752` steps.
+- `ReturnCol0` (`k = 4`): `4(2) + 1 = 9` steps.
+
+Summing the dominant worst-case execution path (`k = 4`, falling through Stages 0–2, running all `Q₃ = 123` Stage-3 iterations, and exiting via `nv ≤ T` Pass-2 vector construction):
+
+| Stage / Phase | Exact Worst-Case Breakdown | Steps |
+| :--- | :--- | ---: |
+| Stage 0 | `cmp/br(k==1)` (`2`) + `DotIn(0,0)` (`11`) + `cmp/br(R0<=T)` (`2`) | `15` |
+| Stage 1 (fallthrough) | `DotIn(1,0)` (`15`) + `mov` (`1`) + `FracQ32_by_R0` (`19`) + init (`2`) + `m₁=1..4` (`3×7 + 4 = 25`) + `mul` (`1`) + `RoundDiv64` (`9`) + `nv` loop (`1 + 4×7 = 29`) + `2×cmp/br` (`4`) | `105` |
+| Stage 2 (fallthrough) | `R1_s` (`214`) + `S21_s` (`314`) + `FracQ32` (`52`) + `g20_red` (`29`) + `R0, u20` (`30`) + `m₂=1..26` loop (`3 + 25×17 + 14 = 442`) + `c1, R0, num_c0, c0, nv` recon (`1 + 9 + 1 + 11 + 33 + 9 + 41 + 4 = 109`) | `1,190` |
+| Stage 3 Setup | `S31_s` (`325`) + `MulDivS20_R1s_bin` (`811`) + `S21_s` (`325`) + `SquareDivS20_R1s_bin` (`752`) + `S32_s` (`326`) + `R2_s` (`215`) + `FracQ32(q32,a2)` (`52`) + `R1_s, S21_s, (q21,u21), pack, g20_red, R0, u20, mov` (`645`) + `S31_s` via `(q10,u10)` + `FracQ32` (`133`) + `a1, q31_tot, a0, u10` (`110`) + loop rearrange, sign-norm, 4-way dispatch (`23`) | `3,717` |
+| Stage 3 Loop (`m₃ ≤ 123`) | `122` non-breaking iterations `× 25` steps (`12` wrap + `10` `Q15²` test + `3` inc/cmp/br) + `1` breaking iteration (`22` steps) | `3,072` |
+| Stage 3 Reconstruction | `m3` (`1`) + undo `e3` (`5`) + `dk2, c2` (`8`) + `dk1, c1` (`14`) + `R0` (`11`) + `num_c0` (`45`) + `RoundDiv64` (`9`) + pack (`1`) + Pass-1 `nv` (`53`) + `cmp/br` (`2`) + Pass-2 `v[0..3]` & return (`49`) | `198` |
+| **Worst-Case Total (`stage3_v`)** | **Sum across all stages** | **`8,297`** |
+
+All other exit sinks are strictly cheaper:
+- `k = 4` fallback (`nv > T`): `8,297 − 49 + 9 = 8,257` steps.
+- `k = 4` Stage-2 early exit (`nv ≤ T`): `≤ 1,355` steps; Stage-1 early exit: `≤ 146` steps; Stage-0 exit: `≤ 24` steps.
+- `k = 3`: `≤ 1,350` steps; `k = 2`: `≤ 145` steps; `k = 1`: `5` steps.
+
+Hence on **every** eligible basis through cutoff `n = 4`, `BabaiBlichfeldt_G65k` terminates deterministically in at most **`8,297 ≤ W = 8,500` elementary steps**, using at most **`S = 416` bits** of working memory, and returns a nonzero lattice vector `v ∈ L \ {0}` with `‖v‖₂ ≤ 65,536 · |det(B_in)|^{1/k}`.
