@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "DetOrCol102_G11586: Single-Load Straight-Line Exact Bit-18 Laplace Adjugate-First-Column Crossover, certificate (4, 102, 832, 11586/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "The deterministic, loop-free, zero-heuristic algorithm DetOrCol102_G11586 in algorithm.md returns, on every eligible full-rank integer basis B_in in Z^{k x k} through cutoff n = 4 (every actual dimension k and precision setting p with 1 <= k <= p <= 4, det(B_in) != 0, and |B_in[r, c]| < 2^(ceil(p/4)+16) = 131072), a nonzero lattice vector v in L = B_in * Z^k satisfying ||v||_2 <= gamma * |det(B_in)|^(1/k) with exact rational multiplier gamma = 11586/1 and success probability 1 (>= 99/100), within a worst-case work bound W = 102 elementary word-sized integer steps (exact static worst case 102 for k = 4, 38 for k = 3, 21 for k = 2, and 6 for k = 1) and a worst-case working-space bound S = 832 bits beyond the read-only input (16 signed int32 registers caching B_in once plus 5 signed int64 registers acc_hi, acc_lo, m, n, tmp, including the returned output vector and zero hidden temporaries). This certifies the tuple (n, W, S, gamma) = (4, 102, 832, 11586/1) and covers cutoff 2."
   ],
   "experiments": [
     {
@@ -25,9 +25,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 102,
+        "space_bits": 832,
+        "gamma_numerator": 11586,
         "gamma_denominator": 1
       }
     }
