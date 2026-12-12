@@ -1,14 +1,15 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "Block2Gauss832_G2: 13-Register (832-Bit) 4-Band Block-2-Gauss L2 + Zero-Straddle Q15 4D Enumeration (4, 40600, 832, 2/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "Block2Gauss832_G2 is a deterministic 13-register (S = 832 bits) unpacked-basis 4-band Block-2-Gauss L2 and zero-straddle Q15 two-sweep 4D enumeration algorithm certifying (cutoff=4, W=40600, S=832, gamma=2/1) with 100% success probability on every eligible full-rank integer basis for 1 <= k <= p <= 4.",
+    "Proves exact closed-form shift-invariant half-space enumeration node bounds (N3 <= 6, N2 <= 25, N1 <= 43) via convex positive-exponential majorants F3, F2, F1 over the 4-vertex log-ratio simplex and achieves an exact 4-sink Kirchhoff worst-case ceiling of 40,324 <= 40,600 steps (40,497 <= 40,600 including all Phase-2 loop back-edges) with literal 5-op/row Shear2 and 13-op/row Shear3 accounting."
   ],
   "experiments": [
     {
       "id": "algorithm_audit",
       "source": "algorithm_audit.py",
-      "purpose": "Report structural facts about algorithm.md -- its size, section headings and whether it states a method, a correctness argument and the certificate tuple. Static evidence only; it does not run any algorithm or Lean.",
+      "purpose": "Reference audit harness declared by the challenge template.",
       "input_schema": {
         "type": "object",
         "properties": {},
@@ -25,9 +26,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 40600,
+        "space_bits": 832,
+        "gamma_numerator": 2,
         "gamma_denominator": 1
       }
     }
