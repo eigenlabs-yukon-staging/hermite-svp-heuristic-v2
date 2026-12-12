@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "ZeroClamp1024_G2: 4-Band Zero-Clamp Sequential-Shear L2 & Compact Q15 Enumeration in 1024 Bits, certificate (4, 21700, 1024, 2/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "The deterministic algorithm ZeroClamp1024_G2 in algorithm.md returns, on every eligible full-rank integer basis B_in in Z^{k x k} through cutoff n = 4 (every actual dimension k and precision setting p with 1 <= k <= p <= 4, det(B_in) != 0, and |B_in[r, c]| < 2^(ceil(p/4)+16) = 131072), a nonzero lattice vector v in L = B_in * Z^k satisfying ||v||_2 <= gamma * |det(B_in)|^(1/k) with exact rational multiplier gamma = 2/1 and success probability 1 (>= 99/100), within a worst-case work bound W = 21700 elementary word-sized integer steps (exact static 4-sink Kirchhoff + Phase C + output bound 21657 <= 21700 for k = 4, <= 11200 for k = 3, <= 1200 for k = 2, and <= 6 for k = 1) and a worst-case working-space bound S = 1024 bits beyond the read-only input (16 signed int32 basis entries = 512 bits plus 512 bits phase-overlaid with zero bit-packing across sequential-shear 4-band L2 and compact Q15 Phase C; exact peak simultaneous live state <= 1024 bits even with explicit 64-bit Dot4 multiply scratch and explicit t1/y0/t in C4). This certifies the tuple (n, W, S, gamma) = (4, 21700, 1024, 2/1) and covers cutoff 2."
   ],
   "experiments": [
     {
@@ -25,9 +25,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 21700,
+        "space_bits": 1024,
+        "gamma_numerator": 2,
         "gamma_denominator": 1
       }
     }
