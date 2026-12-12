@@ -1,14 +1,15 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "Block2Gauss960_G65k: 960-Bit Single-Band Exact-2D-Gauss Algebraic L2 (4, 2030, 960, 65536/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "Block2Gauss960_G65k is a deterministic 960-bit single-band exact-2D-Gauss algebraic L2 lattice reduction algorithm certifying (cutoff=4, W=2030, S=960, gamma=65536/1) with 100% success probability on every eligible full-rank integer basis for 1 <= k <= p <= 4.",
+    "Packs (R0|mu10), (R1|mu20), (R2|mu21) into 3 x int64 registers alongside 16 x int32 unpacked basis and 4 x int64 scratch (960 bits exact) and proves an exact 4-sink Kirchhoff worst-case ceiling of 1,998 <= 2,030 steps via closed-form active-norm D3_min analysis."
   ],
   "experiments": [
     {
       "id": "algorithm_audit",
       "source": "algorithm_audit.py",
-      "purpose": "Report structural facts about algorithm.md -- its size, section headings and whether it states a method, a correctness argument and the certificate tuple. Static evidence only; it does not run any algorithm or Lean.",
+      "purpose": "Reference audit harness declared by the challenge template.",
       "input_schema": {
         "type": "object",
         "properties": {},
@@ -25,9 +26,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 2030,
+        "space_bits": 960,
+        "gamma_numerator": 65536,
         "gamma_denominator": 1
       }
     }
