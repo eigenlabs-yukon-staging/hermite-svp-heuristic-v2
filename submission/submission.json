@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "title": "Starter: deterministic first-column algorithm, certificate (4, 28, 3776, 2^18)",
+  "title": "Nano640_G2: 10-word (640-bit) asymmetric-precision three-scratch lazy-GS L2 with strict 10-register first-hit 4D enumeration, certificate (4, 97000, 640, 2/1)",
   "claims": [
-    "The algorithm in algorithm.md returns, on every eligible basis through cutoff n = 4 (every k, p with 1 <= k <= p <= 4 and every full-rank integer basis with entries below 2^(ceil(p/4)+16)), the first column of B: a nonzero lattice vector of Euclidean length below 2^18 <= gamma * det(B)^(1/k) with gamma = 2^18, deterministically (success probability 1), within a worst-case W = 28 steps and S = 3776 bits of working space. This certifies the tuple (n, W, S, gamma) = (4, 28, 3776, 262144/1) and covers cutoff 2."
+    "The deterministic algorithm Nano640_G2 in algorithm.md returns, on every eligible full-rank integer basis through cutoff n = 4 (every actual dimension k and precision p with 1 <= k <= p <= 4 and every B in Z^{k x k} with det(B) != 0 and |B_ij| < 2^(ceil(p/4)+16)), a nonzero lattice vector v in L = B*Z^k with Euclidean length ||v||_2 <= 2 * |det(B)|^(1/k) deterministically (success probability 1 >= 99/100), within a worst-case W = 97000 elementary word-sized steps and S = 640 bits of working space beyond the read-only input. This certifies the tuple (n, W, S, gamma) = (4, 97000, 640, 2/1) and also covers cutoff 2."
   ],
   "experiments": [
     {
@@ -25,9 +25,9 @@
       "check": "hermite_gate",
       "inputs": {
         "cutoff": 4,
-        "cycles": 28,
-        "space_bits": 3776,
-        "gamma_numerator": 262144,
+        "cycles": 97000,
+        "space_bits": 640,
+        "gamma_numerator": 2,
         "gamma_denominator": 1
       }
     }
